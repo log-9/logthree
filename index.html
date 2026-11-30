@@ -864,7 +864,7 @@
 
     <!-- Interactive Scripts -->
     <script>
-        // Render original logbills_monogram.jpg onto a clean white rounded square
+        // Render original logbills_monogram.jpg onto a clean white rounded square with smooth edges
         (function renderCleanLogbillsIcon() {
             const canvas = document.getElementById('logbills-logo-canvas');
             if (!canvas) return;
@@ -877,10 +877,23 @@
                 ctx.drawImage(img, 0, 0);
                 const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const d = imgData.data;
+
                 for (let i = 0; i < d.length; i += 4) {
-                    // Make pure/near-black JPG background transparent so the white card shows through
-                    if (d[i] < 18 && d[i + 1] < 18 && d[i + 2] < 18) {
+                    const r = d[i], g = d[i + 1], b = d[i + 2];
+                    const maxChannel = Math.max(r, g, b);
+
+                    // Pure black background -> fully transparent
+                    if (maxChannel <= 16) {
                         d[i + 3] = 0;
+                    }
+                    // Anti-aliased edge pixels -> smooth alpha ramp (eliminates jagged stair-stepping)
+                    else if (maxChannel < 58) {
+                        const alpha = (maxChannel - 16) / (58 - 16);
+                        d[i + 3] = Math.round(alpha * 255);
+                        // Un-premultiply dark background tint from edge pixels
+                        d[i] = Math.min(255, Math.round(r / alpha));
+                        d[i + 1] = Math.min(255, Math.round(g / alpha));
+                        d[i + 2] = Math.min(255, Math.round(b / alpha));
                     }
                 }
                 ctx.putImageData(imgData, 0, 0);
